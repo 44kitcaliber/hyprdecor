@@ -39,7 +39,8 @@ CTitleBar::CTitleBar(PHLWINDOW window) : IHyprWindowDecoration(window), m_window
     Animation::mgr()->createAnimation(Style::system(), m_color, Style::fade(), AVARDAMAGE_NONE);
 
     const auto damage = [this](auto) { damageEntire(); };
-    m_roll->setUpdateCallback(damage);
+    // Rolling changes reserved extents above the window so the shadow tracks it.
+    m_roll->setUpdateCallback([this](auto) { reposition(); });
     m_reveal->setUpdateCallback(damage);
     m_hover->setUpdateCallback(damage);
     m_focus->setUpdateCallback(damage);
