@@ -19,7 +19,9 @@
 #include <hyprgraphics/image/Image.hpp>
 
 namespace {
-    constexpr auto SAMPLE_EVERY = std::chrono::milliseconds(250);
+    // Sample during initial map settle only, then detach commit listeners to avoid periodic glReadPixels stalls.
+    constexpr auto SAMPLE_EVERY  = std::chrono::milliseconds(350);
+    constexpr auto SETTLE_WINDOW = std::chrono::milliseconds(1500);
 
     CHyprColor withAlpha(CHyprColor color, float a) {
         color.a *= a;
@@ -132,7 +134,10 @@ void CTitleBar::sample(bool opening) {
     m_sampled   = now;
     if (const auto read = AppColor::top(m_window.lock()))
         m_appColor = read;
-    listen();
+    if ((now - m_created) < SETTLE_WINDOW)
+        listen();
+    else
+        m_commits.clear();
 }
 
 void CTitleBar::listen() {
