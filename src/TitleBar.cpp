@@ -25,7 +25,7 @@ namespace {
 #ifdef LERP_NATIVE
         return window && Fullscreen::controller()->getFullscreenModes(window).internal == Fullscreen::FSMODE_MAXIMIZED;
 #else
-        return window && Fullscreen::controller()->getFullscreenModes(window).internal == Fullscreen::FSMODE_MAXIMIZED;
+        return window && (Zoom::isSoft(window) || Fullscreen::controller()->getFullscreenModes(window).internal == Fullscreen::FSMODE_MAXIMIZED);
 #endif
     }
 }
