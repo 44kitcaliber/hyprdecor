@@ -33,11 +33,12 @@ APICALL EXPORT std::string PLUGIN_API_VERSION() {
 }
 
 static void onOpen(PHLWINDOW window) {
-    if (CTitleBar::of(window) || !CTitleBar::wanted(window) || !Style::bars())
+    if (CTitleBar::of(window) || !CTitleBar::wanted(window) || CTitleBar::hiddenFor(window) || !Style::bars())
         return;
     auto       bar = makeShared<CTitleBar>(window);
     const auto BAR = bar.get();
     HyprlandAPI::addWindowDecoration(PHANDLE, window, std::move(bar));
+    std::erase_if(g_state->decorated, [](const auto& w) { return w.expired(); });
     g_state->decorated.emplace_back(window);
     BAR->keepOnScreen();
     BAR->animate();
