@@ -37,11 +37,24 @@ headers_hash="$(find "$hypr_headers" -type f -print0 | sort -z | xargs -0 sha256
 runtime_abi="$(hyprctl version 2>/dev/null | sed -n 's/^Version ABI string: //p' | head -n 1 || true)"
 built_for="$hypr_version $headers_hash ${runtime_abi:-offline} $(cat "$src"/*.cpp "$src"/*.hpp | sha256sum | cut -d' ' -f1)"
 
+# Match Hyprland's Lua 5.5 runtime ABI (avoid linking lua5.4 against a Lua 5.5 lua_State*).
+lua_pc=""
+for candidate in lua55 lua5.5 lua-5.5 lua; do
+    if pkg-config --exists "$candidate" && pkg-config --atleast-version=5.5 "$candidate" 2>/dev/null; then
+        lua_pc="$candidate"
+        break
+    fi
+done
+if [[ -z "$lua_pc" ]]; then
+    echo "Lua 5.5 pkg-config package not found (required by Hyprland 0.57+)" >&2
+    exit 1
+fi
+
 compile() {
     # shellcheck disable=SC2046 # pkg-config's flags are meant to split
     g++ -shared -fPIC -O2 -std=c++2b --no-gnu-unique -Wall ${lerp_native:+-DLERP_NATIVE} \
-        $(pkg-config --cflags pixman-1 libdrm hyprland libinput libudev wayland-server xkbcommon lua5.4) \
-        "${sources[@]}" -o "$1" $(pkg-config --libs lua5.4)
+        $(pkg-config --cflags pixman-1 libdrm hyprland libinput libudev wayland-server xkbcommon "$lua_pc") \
+        "${sources[@]}" -o "$1" $(pkg-config --libs "$lua_pc")
 }
 
 # Compile only without touching user data or a running compositor.
