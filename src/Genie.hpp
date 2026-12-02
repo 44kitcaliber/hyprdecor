@@ -21,16 +21,17 @@ class CGenie {
     bool valid() const;
     bool sameDestination(PHLWINDOW window) const;
     PHLMONITOR monitor() const;
-    void damage() const;
+    void damage();
     static void clearPass();
 
   private:
     CGenie(PHLWINDOW window, const CBox& target, SP<Render::IFramebuffer> snapshot, float from);
+    CBox currentBounds() const;
 
     PHLWINDOWREF m_window;
     PHLMONITORREF m_monitor;
     PHLWORKSPACEREF m_workspace;
-    CBox m_source, m_frame, m_target, m_windowBox;
+    CBox m_source, m_frame, m_target, m_windowBox, m_lastDamaged;
     SP<Render::IFramebuffer> m_snapshot, m_blur;
     SP<Style::Config> m_config;
     PHLANIMVAR<float> m_progress;
