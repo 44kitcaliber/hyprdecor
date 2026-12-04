@@ -1,7 +1,10 @@
 #pragma once
 
 #include <hyprland/src/render/Renderer.hpp>
+#include <hyprland/src/render/pass/RectPassElement.hpp>
+#include <hyprland/src/render/pass/TexPassElement.hpp>
 #include <hyprland/src/output/Monitor.hpp>
+#include <type_traits>
 
 // Native rect/texture passes leave explicit clip boxes in output coordinates
 // when a transformer renders into a cropped framebuffer. Keep the title bar's
@@ -29,4 +32,12 @@ class CClippedPass : public IPassElement {
 };
 
 template <typename Data>
-UP<IPassElement> clippedPass(const Data& data) { return makeUnique<CClippedPass<Data>>(data); }
+UP<IPassElement> clippedPass(const Render::CRenderContext& ctx, const Data& data) {
+    if (!ctx.m_data.renderingTransformedSource) {
+        if constexpr (std::is_same_v<Data, CRectPassElement::SRectData>)
+            return makeUnique<CRectPassElement>(data);
+        else if constexpr (std::is_same_v<Data, CTexPassElement::SRenderData>)
+            return makeUnique<CTexPassElement>(data);
+    }
+    return makeUnique<CClippedPass<Data>>(data);
+}

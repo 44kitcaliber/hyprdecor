@@ -92,7 +92,7 @@ namespace {
         disc.box     = {box.x - pad, box.y - pad, sc<double>(dim), sc<double>(dim)};
         disc.clipBox = clip;
         disc.a       = alpha;
-        g_pHyprRenderer->addPassElement(ctx, clippedPass(disc));
+        g_pHyprRenderer->addPassElement(ctx, clippedPass(ctx, disc));
     }
 
     void liquidButton(Render::CRenderContext& ctx, const CBox& box, const CBox& clip, const CHyprColor& bar, const CHyprColor& button, float alpha, float lit) {
@@ -107,7 +107,7 @@ namespace {
         data.clipBox = clip;
         data.color   = withAlpha(mix(withAlpha(ink, 0.2F), button, lit), alpha);
         data.round   = std::round(Style::button() * scale / 2);
-        g_pHyprRenderer->addPassElement(ctx, clippedPass(data));
+        g_pHyprRenderer->addPassElement(ctx, clippedPass(ctx, data));
     }
 }
 
@@ -212,7 +212,7 @@ void CTitleBar::paint(Render::CRenderContext& ctx, PHLMONITOR monitor, float a, 
         data.color         = withAlpha(m_color->value(), alpha);
         data.round         = std::round(round * scale);
         data.roundingPower = w->presentation().roundingPower();
-        g_pHyprRenderer->addPassElement(ctx, clippedPass(data));
+        g_pHyprRenderer->addPassElement(ctx, clippedPass(ctx, data));
     };
     addRect(clip);
     if (above()) {
@@ -249,7 +249,7 @@ void CTitleBar::paint(Render::CRenderContext& ctx, PHLMONITOR monitor, float a, 
     title.box     = CBox{local.middle() - m_title->m_size / 2, m_title->m_size}.round();
     title.clipBox = clip;
     title.a       = alpha * (0.5F + 0.5F * m_focus->value());
-    g_pHyprRenderer->addPassElement(ctx, clippedPass(title));
+    g_pHyprRenderer->addPassElement(ctx, clippedPass(ctx, title));
 }
 
 void CTitleBar::drawGlyph(Render::CRenderContext& ctx, int button, const CBox& box, const CBox& clip, const CHyprColor& color, float alpha) {
@@ -287,5 +287,5 @@ void CTitleBar::drawGlyph(Render::CRenderContext& ctx, int button, const CBox& b
     data.box     = CBox{box.pos(), {sc<double>(size), sc<double>(size)}};
     data.clipBox = clip;
     data.a       = alpha;
-    g_pHyprRenderer->addPassElement(ctx, clippedPass(data));
+    g_pHyprRenderer->addPassElement(ctx, clippedPass(ctx, data));
 }
