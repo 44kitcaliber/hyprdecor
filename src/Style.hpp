@@ -24,8 +24,9 @@ namespace Style {
     };
 
     enum class Buttons : int {
-        LIQUID = 0,
-        FLAT   = 1,
+        LIQUID  = 0,
+        FLAT    = 1,
+        SEQUOIA = 2,
     };
 
     double   height();

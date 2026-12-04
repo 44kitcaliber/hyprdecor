@@ -100,13 +100,13 @@ void Style::init(HANDLE handle) {
         return add(makeShared<CFloatValue>(name, desc, def, ::Config::Values::SFloatValueOptions{.min = 0.01F, .max = 1.F}));
     };
 
-    g_buttons = add(makeShared<CIntValue>("plugin:hyprdecor:buttons_style", "Traffic-light look: 0 liquid, 1 flat", 0,
-                                          ::Config::Values::SIntValueOptions{.min = 0, .max = 1, .refresh = REDRAW}));
+    g_buttons = add(makeShared<CIntValue>("plugin:hyprdecor:buttons_style", "Traffic-light look: 0 liquid, 1 flat, 2 sequoia", 0,
+                                          ::Config::Values::SIntValueOptions{.min = 0, .max = 2, .refresh = REDRAW}));
     g_bars         = addBool("plugin:hyprdecor:bars", "Draw the window title bars", true);
     g_always       = addBool("plugin:hyprdecor:always", "Keep the bars out on tiled windows too", false);
     g_height       = addSize("plugin:hyprdecor:height", "Title-bar height in logical pixels", 28);
     g_button       = addSize("plugin:hyprdecor:button_size", "Title-bar button diameter", 12);
-    g_glyphScale   = addCap("plugin:hyprdecor:glyph_scale", "Glyph size as a share of its title-bar button", 0.65F);
+    g_glyphScale   = addCap("plugin:hyprdecor:glyph_scale", "Glyph size as a share of its title-bar button (liquid and flat)", 0.65F);
     g_glyphEach    = addBool("plugin:hyprdecor:glyph_per_button", "Show only the hovered button's glyph instead of all three", false);
     g_gap          = addMs("plugin:hyprdecor:button_gap", "Gap between title-bar buttons", 8);
     g_inset        = addMs("plugin:hyprdecor:button_inset", "Title-bar button inset", 12);
@@ -188,7 +188,13 @@ Style::SInk Style::inkOn(const CHyprColor& bar) {
     return ink;
 }
 
-Style::Buttons Style::buttons() { return g_buttons->value() == 1 ? Buttons::FLAT : Buttons::LIQUID; }
+Style::Buttons Style::buttons() {
+    switch (g_buttons->value()) {
+        case 1: return Buttons::FLAT;
+        case 2: return Buttons::SEQUOIA;
+        default: return Buttons::LIQUID;
+    }
+}
 
 SP<Style::Config> Style::minimize() { return config(g_minimizeConfig, g_minimize, g_standard, "windowsMove"); }
 SP<Style::Config> Style::hover() { return config(g_hoverConfig, g_hover, g_standard); }

@@ -16,6 +16,7 @@
 #include <hyprland/src/debug/log/Logger.hpp>
 
 #include <cairo/cairo.h>
+#include <functional>
 #include <hyprgraphics/image/Image.hpp>
 
 namespace {
@@ -108,6 +109,106 @@ namespace {
         data.color   = withAlpha(mix(withAlpha(ink, 0.2F), button, lit), alpha);
         data.round   = std::round(Style::button() * scale / 2);
         g_pHyprRenderer->addPassElement(ctx, clippedPass(data));
+    }
+
+    SP<Render::ITexture> paintTexture(int size, const std::function<void(cairo_t*)>& paint) {
+        auto* surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, size, size);
+        auto* cr      = cairo_create(surface);
+        paint(cr);
+        const auto status = cairo_status(cr);
+        cairo_surface_flush(surface);
+        SP<Render::ITexture> texture;
+        if (status == CAIRO_STATUS_SUCCESS)
+            texture = g_pHyprRenderer->createTexture(surface);
+        else
+            LOG(Log::ERR, "[hyprdecor] Could not paint a title-bar button: {}", cairo_status_to_string(status));
+        cairo_destroy(cr);
+        cairo_surface_destroy(surface);
+        return texture;
+    }
+
+    void ringedDisc(Render::CRenderContext& ctx, const CBox& box, const CBox& clip, const CHyprColor& fill, float scale, float alpha) {
+        if (alpha <= 0)
+            return;
+        const int size = std::max(1, sc<int>(std::round(box.w)));
+        // AppKit rings each button in a ~0.5 pt darker shade; keep a whole device pixel so it survives 1x.
+        const double ring = std::max(1.0, 0.5 * scale);
+        auto [entry, inserted] = g_state->glyphs.try_emplace(std::format("ring:{}:{:.2f}:{}", size, ring, key(fill)));
+        auto& texture = entry->second;
+        if (inserted)
+            texture = paintTexture(size, [&](cairo_t* cr) {
+                const double c    = size / 2.0;
+                const auto   edge = mix(fill, CHyprColor{0, 0, 0, sc<float>(fill.a)}, 0.2F);
+                cairo_arc(cr, c, c, c, 0, 2 * M_PI);
+                cairo_set_source_rgba(cr, edge.r, edge.g, edge.b, edge.a);
+                cairo_fill(cr);
+                cairo_arc(cr, c, c, c - ring, 0, 2 * M_PI);
+                cairo_set_source_rgba(cr, fill.r, fill.g, fill.b, fill.a);
+                cairo_fill(cr);
+            });
+        if (!texture)
+            return;
+        CTexPassElement::SRenderData disc;
+        disc.tex     = texture;
+        disc.box     = {box.pos(), {sc<double>(size), sc<double>(size)}};
+        disc.clipBox = clip;
+        disc.a       = alpha;
+        g_pHyprRenderer->addPassElement(ctx, clippedPass(disc));
+    }
+
+    void sequoiaButton(Render::CRenderContext& ctx, const CBox& box, const CBox& clip, const CHyprColor& bar, const CHyprColor& button, float scale, float alpha, float lit) {
+        // Unfocused AppKit buttons go flat grey; paint the colour over it so a fade never shows the bar through.
+        const CHyprColor idle = Style::isLight(bar) ? CHyprColor{0.867, 0.867, 0.867, 1} : CHyprColor{0.302, 0.302, 0.302, 1};
+        if (lit < 1)
+            ringedDisc(ctx, box, clip, idle, scale, alpha);
+        ringedDisc(ctx, box, clip, button, scale, alpha * lit);
+    }
+
+    // Close cross, minimize bar, and the two full-screen corner wedges, in points on a 12 pt button.
+    void appKitGlyph(cairo_t* cr, int button, double size) {
+        const double u = size / 12.0, c = size / 2.0;
+        cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
+        cairo_set_line_width(cr, u);
+        switch (button) {
+            case 0:
+                cairo_move_to(cr, c - 2.2 * u, c - 2.2 * u);
+                cairo_line_to(cr, c + 2.2 * u, c + 2.2 * u);
+                cairo_move_to(cr, c + 2.2 * u, c - 2.2 * u);
+                cairo_line_to(cr, c - 2.2 * u, c + 2.2 * u);
+                cairo_stroke(cr);
+                break;
+            case 1:
+                cairo_move_to(cr, c - 2.9 * u, c);
+                cairo_line_to(cr, c + 2.9 * u, c);
+                cairo_stroke(cr);
+                break;
+            default:
+                for (const double s : {-1.0, 1.0}) {
+                    cairo_move_to(cr, c + s * 2.6 * u, c + s * 2.6 * u);
+                    cairo_line_to(cr, c + s * 2.6 * u, c - s * 0.9 * u);
+                    cairo_line_to(cr, c - s * 0.9 * u, c + s * 2.6 * u);
+                    cairo_close_path(cr);
+                }
+                cairo_fill(cr);
+                break;
+        }
+    }
+
+    SP<Render::ITexture> hugeiconsGlyph(int button, int size, const CHyprColor& color) {
+        const int  glyph = std::max(1, sc<int>(std::round(size * Style::glyphScale())));
+        const auto svg   = Hugeicons::windowGlyphs[button];
+        Hyprgraphics::CImage image(std::span<const uint8_t>{reinterpret_cast<const uint8_t*>(svg.data()), svg.size()},
+                                   Hyprgraphics::IMAGE_FORMAT_SVG, {glyph, glyph});
+        const auto mask = image.cairoSurface();
+        if (!image.success() || !mask || mask->status() != CAIRO_STATUS_SUCCESS) {
+            LOG(Log::ERR, "[hyprdecor] Could not draw Hugeicons glyph {}: {}", button, image.getError());
+            return nullptr;
+        }
+        return paintTexture(size, [&](cairo_t* cr) {
+            cairo_set_source_rgba(cr, color.r, color.g, color.b, color.a);
+            const double inset = (size - glyph) / 2.0;
+            cairo_mask_surface(cr, mask->cairo(), inset, inset);
+        });
     }
 }
 
@@ -227,6 +328,7 @@ void CTitleBar::paint(Render::CRenderContext& ctx, PHLMONITOR monitor, float a, 
         switch (Style::buttons()) {
             case Style::Buttons::LIQUID: liquidButton(ctx, box, clip, color, ink.buttons[i], alpha, lit); break;
             case Style::Buttons::FLAT: flatButton(ctx, box, clip, ink.text, ink.buttons[i], scale, alpha, lit); break;
+            case Style::Buttons::SEQUOIA: sequoiaButton(ctx, box, clip, color, ink.buttons[i], scale, alpha, lit); break;
         }
         if (m_glyph[i]->value() > 0)
             drawGlyph(ctx, i, box, clip, mix(ink.buttons[i], CHyprColor{0, 0, 0, 1}, 0.72F), alpha * m_glyph[i]->value());
@@ -253,32 +355,19 @@ void CTitleBar::paint(Render::CRenderContext& ctx, PHLMONITOR monitor, float a, 
 }
 
 void CTitleBar::drawGlyph(Render::CRenderContext& ctx, int button, const CBox& box, const CBox& clip, const CHyprColor& color, float alpha) {
-    const int size  = std::max(1, sc<int>(std::round(box.w)));
-    const int glyph = std::max(1, sc<int>(std::round(size * Style::glyphScale())));
-    auto [cached, inserted] = g_state->glyphs.try_emplace(std::format("{}:{}:{}:{}", button, size, glyph, key(color)));
+    const int  size   = std::max(1, sc<int>(std::round(box.w)));
+    const bool appKit = Style::buttons() == Style::Buttons::SEQUOIA;
+    auto [cached, inserted] =
+        g_state->glyphs.try_emplace(std::format("{}:{}:{}:{}:{}", appKit ? "appkit" : "hugeicons", button, size, Style::glyphScale(), key(color)));
     auto& tex = cached->second;
     if (inserted) {
-        const auto svg = Hugeicons::windowGlyphs[button];
-        Hyprgraphics::CImage image(std::span<const uint8_t>{reinterpret_cast<const uint8_t*>(svg.data()), svg.size()},
-                                   Hyprgraphics::IMAGE_FORMAT_SVG, {glyph, glyph});
-        const auto mask = image.cairoSurface();
-        if (!image.success() || !mask || mask->status() != CAIRO_STATUS_SUCCESS) {
-            LOG(Log::ERR, "[hyprdecor] Could not draw Hugeicons glyph {}: {}", button, image.getError());
-            return;
-        }
-        const auto surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, size, size);
-        const auto cr      = cairo_create(surface);
-        cairo_set_source_rgba(cr, color.r, color.g, color.b, color.a);
-        const double inset = (size - glyph) / 2.0;
-        cairo_mask_surface(cr, mask->cairo(), inset, inset);
-        const auto status = cairo_status(cr);
-        cairo_surface_flush(surface);
-        if (status == CAIRO_STATUS_SUCCESS)
-            tex = g_pHyprRenderer->createTexture(surface);
+        if (appKit)
+            tex = paintTexture(size, [&](cairo_t* cr) {
+                cairo_set_source_rgba(cr, color.r, color.g, color.b, color.a);
+                appKitGlyph(cr, button, size);
+            });
         else
-            LOG(Log::ERR, "[hyprdecor] Could not tint Hugeicons glyph {}: {}", button, cairo_status_to_string(status));
-        cairo_destroy(cr);
-        cairo_surface_destroy(surface);
+            tex = hugeiconsGlyph(button, size, color);
     }
     if (!tex)
         return;
