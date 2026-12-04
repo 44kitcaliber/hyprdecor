@@ -96,7 +96,7 @@ namespace {
         if (!bar || !bar->revealsAt(g_state->pointer) || !g_state->held.empty())
             return;
         g_state->reveal(w);
-        g_state->hover(w, bar->buttonAt(g_state->pointer) != -1);
+        g_state->hover(w, bar->buttonAt(g_state->pointer));
     }
 
     void onLinger() {
@@ -112,14 +112,14 @@ namespace {
     }
 }
 
-void SState::hover(PHLWINDOW window, bool buttons) {
+void SState::hover(PHLWINDOW window, int button) {
     const auto old = hovered.lock();
-    if (old == window && overButtons == buttons)
+    if (old == window && overButton == button)
         return;
     if (old != window)
         armed = -1;
-    hovered     = window;
-    overButtons = buttons;
+    hovered    = window;
+    overButton = button;
     animate(old);
     animate(window);
 }
@@ -148,7 +148,7 @@ void Pointer::exit() {
 void Pointer::move(const Vector2D& pos, Event::SCallbackInfo& info) {
     g_state->pointer = pos;
     if (info.cancelled) {
-        g_state->hover(nullptr, false);
+        g_state->hover(nullptr, -1);
         wait(nullptr);
         settle();
         return;
@@ -172,7 +172,7 @@ void Pointer::move(const Vector2D& pos, Event::SCallbackInfo& info) {
     if (holding && on != g_state->hovered.lock())
         on = nullptr;
 
-    g_state->hover(on, on && bar->buttonAt(pos) != -1);
+    g_state->hover(on, on ? bar->buttonAt(pos) : -1);
     wait(!on && !holding && bar && bar->revealsAt(pos) ? window : nullptr);
     settle();
     if (g_state->armed != -1 && (!on || bar->buttonAt(pos) != g_state->armed))
@@ -197,7 +197,7 @@ void Pointer::modeChanged(PHLWINDOW window, bool floated) {
     if (!bar)
         return;
     if (g_state->hovered.lock() == window)
-        g_state->hover(nullptr, false);
+        g_state->hover(nullptr, -1);
     if (g_state->revealed.lock() == window)
         g_state->reveal(nullptr);
     if (g_state->waiting.lock() == window)
@@ -232,7 +232,7 @@ bool CTitleBar::onInputOnDeco(const eInputType type, const Vector2D& pos, std::a
         Desktop::windowState()->raise(w);
 
     const int btn = buttonAt(pos);
-    g_state->hover(w, btn != -1);
+    g_state->hover(w, btn);
     g_state->armed = btn;
     if (btn != -1) {
         m_lastClickMs = 0; // a button click is not half of a title double-click

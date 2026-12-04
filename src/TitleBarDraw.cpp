@@ -228,8 +228,8 @@ void CTitleBar::paint(Render::CRenderContext& ctx, PHLMONITOR monitor, float a, 
             case Style::Buttons::LIQUID: liquidButton(ctx, box, clip, color, ink.buttons[i], alpha, lit); break;
             case Style::Buttons::FLAT: flatButton(ctx, box, clip, ink.text, ink.buttons[i], scale, alpha, lit); break;
         }
-        if (m_hover->value() > 0)
-            drawGlyph(ctx, i, box, clip, mix(ink.buttons[i], CHyprColor{0, 0, 0, 1}, 0.72F), alpha * m_hover->value());
+        if (m_glyph[i]->value() > 0)
+            drawGlyph(ctx, i, box, clip, mix(ink.buttons[i], CHyprColor{0, 0, 0, 1}, 0.72F), alpha * m_glyph[i]->value());
     }
 
     const int room = std::floor((bar.w - 2 * (Style::inset() + Style::BUTTONS * (Style::button() + Style::gap()))) * scale);
