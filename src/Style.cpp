@@ -29,7 +29,7 @@ namespace {
     SP<CIntValue>             g_hover, g_fade, g_rollOut, g_rollIn, g_dwell, g_linger;
     SP<CIntValue>             g_minimize, g_exposure, g_move, g_close;
     SP<CIntValue>             g_height, g_button, g_gap, g_inset, g_edge, g_fontPoints, g_fontWeight, g_buttons;
-    SP<CBoolValue>            g_buttonsRight, g_bars, g_always;
+    SP<CBoolValue>            g_buttonsRight, g_bars, g_always, g_glyphEach;
     SP<CFloatValue>           g_widthCap, g_heightCap, g_glyphScale;
     SP<CStringValue>          g_fontFamily;
     SP<Style::Config>         g_hoverConfig, g_fadeConfig, g_rollOutConfig, g_rollInConfig, g_minimizeConfig;
@@ -107,6 +107,7 @@ void Style::init(HANDLE handle) {
     g_height       = addSize("plugin:hyprdecor:height", "Title-bar height in logical pixels", 28);
     g_button       = addSize("plugin:hyprdecor:button_size", "Title-bar button diameter", 12);
     g_glyphScale   = addCap("plugin:hyprdecor:glyph_scale", "Glyph size as a share of its title-bar button", 0.65F);
+    g_glyphEach    = addBool("plugin:hyprdecor:glyph_per_button", "Show only the hovered button's glyph instead of all three", false);
     g_gap          = addMs("plugin:hyprdecor:button_gap", "Gap between title-bar buttons", 8);
     g_inset        = addMs("plugin:hyprdecor:button_inset", "Title-bar button inset", 12);
     g_buttonsRight = addBool("plugin:hyprdecor:buttons_right", "Put the title-bar buttons on the right", true);
@@ -204,6 +205,7 @@ bool         Style::bars() { return g_bars->value(); }
 bool         Style::always() { return g_always->value(); }
 double       Style::button() { return g_button->value(); }
 double       Style::glyphScale() { return g_glyphScale->value(); }
+bool         Style::glyphPerButton() { return g_glyphEach->value(); }
 double       Style::gap() { return g_gap->value(); }
 double       Style::inset() { return g_inset->value(); }
 bool         Style::buttonsRight() { return g_buttonsRight->value(); }

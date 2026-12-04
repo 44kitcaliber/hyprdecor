@@ -34,6 +34,7 @@ namespace Style {
     bool     always();
     double   button();
     double   glyphScale();
+    bool     glyphPerButton();
     double   gap();
     double   inset();
     bool     buttonsRight();

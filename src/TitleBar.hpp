@@ -10,6 +10,9 @@
 #include <hyprland/src/event/EventBus.hpp>
 #include <hyprland/src/managers/eventLoop/EventLoopTimer.hpp>
 
+#include "Style.hpp"
+
+#include <array>
 #include <chrono>
 #include <optional>
 #include <unordered_map>
@@ -63,6 +66,7 @@ class CTitleBar : public IHyprWindowDecoration {
     Vector2D             m_lastClickPos;
 
     PHLANIMVAR<float>      m_roll, m_reveal, m_hover, m_focus;
+    std::array<PHLANIMVAR<float>, Style::BUTTONS> m_glyph;
     PHLANIMVAR<CHyprColor> m_color;
 
     std::optional<CHyprColor>             m_appColor;
@@ -89,7 +93,7 @@ class CTitleBar : public IHyprWindowDecoration {
 
 struct SState {
     PHLWINDOWREF hovered;
-    bool         overButtons = false;
+    int          overButton = -1;
     PHLWINDOWREF revealed, waiting;
     Vector2D     pointer;
     int          armed = -1;
@@ -110,7 +114,7 @@ struct SState {
     std::unordered_map<std::string, SP<Render::ITexture>> glyphs;
     std::vector<CHyprSignalListener> listeners;
 
-    void hover(PHLWINDOW window, bool overButtons);
+    void hover(PHLWINDOW window, int button);
     void reveal(PHLWINDOW window);
 };
 

@@ -36,6 +36,8 @@ CTitleBar::CTitleBar(PHLWINDOW window) : IHyprWindowDecoration(window), m_window
     Animation::mgr()->createAnimation(0.F, m_reveal, Style::fade(), AVARDAMAGE_NONE);
     Animation::mgr()->createAnimation(0.F, m_hover, Style::hover(), AVARDAMAGE_NONE);
     Animation::mgr()->createAnimation(0.F, m_focus, Style::fade(), AVARDAMAGE_NONE);
+    for (auto& glyph : m_glyph)
+        Animation::mgr()->createAnimation(0.F, glyph, Style::hover(), AVARDAMAGE_NONE);
     Animation::mgr()->createAnimation(Style::system(), m_color, Style::fade(), AVARDAMAGE_NONE);
 
     const auto damage = [this](auto) { damageEntire(); };
@@ -44,6 +46,8 @@ CTitleBar::CTitleBar(PHLWINDOW window) : IHyprWindowDecoration(window), m_window
     m_reveal->setUpdateCallback(damage);
     m_hover->setUpdateCallback(damage);
     m_focus->setUpdateCallback(damage);
+    for (auto& glyph : m_glyph)
+        glyph->setUpdateCallback(damage);
     m_color->setUpdateCallback(damage);
 
     listen();
@@ -211,7 +215,10 @@ void CTitleBar::animate() {
     } else
         ease(m_roll, out, m_above ? Style::rollOut() : Style::rollIn());
     ease(m_reveal, decorated() && !m_above && g_state->revealed.lock() == w ? 1.F : 0.F, Style::fade());
-    ease(m_hover, g_state->hovered.lock() == w && g_state->overButtons ? 1.F : 0.F, Style::hover());
+    const int over = g_state->hovered.lock() == w ? g_state->overButton : -1;
+    ease(m_hover, over != -1 ? 1.F : 0.F, Style::hover());
+    for (int i = 0; i < Style::BUTTONS; ++i)
+        ease(m_glyph[i], over != -1 && (over == i || !Style::glyphPerButton()) ? 1.F : 0.F, Style::hover());
     ease(m_focus, Desktop::focusState()->window() == w ? 1.F : 0.F, Style::fade());
 }
 
