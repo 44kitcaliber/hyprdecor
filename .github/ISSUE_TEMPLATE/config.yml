@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Hyprland Config / Installer (thelerp/lerp)
+    url: https://github.com/thelerp/lerp/issues/new/choose
+    about: Report Hyprland config, install.sh, or lerp-up issues.
+  - name: Shell UI / Settings (thelerp/mac)
+    url: https://github.com/thelerp/mac/issues/new/choose
+    about: Report Menu Bar, Dock, or Lerp Settings issues.
+  - name: Security Vulnerability (Private Advisory)
+    url: https://github.com/thelerp/hyprdecor/security/advisories/new
+    about: Report compositor plugin security issues privately.

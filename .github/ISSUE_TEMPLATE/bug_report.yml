@@ -1,0 +1,71 @@
+name: Bug Report
+description: Report a rendering, hit-testing, crash, or build bug in the hyprdecor C++ plugin.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing open and closed issues and this is not a duplicate.
+          required: true
+        - label: I rebuilt `hyprdecor` against my current Hyprland / `hyprlerp` headers.
+          required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected area
+      options:
+        - Window titlebar rendering / geometry
+        - Traffic light buttons / hover / click hit-test
+        - Compositor crash / ABI mismatch
+        - Build / CMake / header detection
+        - Other
+    validations:
+      required: true
+
+  - type: dropdown
+    id: hardware
+    attributes:
+      label: Graphics / Environment
+      options:
+        - Bare metal - AMD
+        - Bare metal - Intel
+        - Bare metal - NVIDIA
+        - Bare metal - Hybrid (Intel/AMD + NVIDIA)
+        - Virtual Machine
+    validations:
+      required: true
+
+  - type: input
+    id: versions
+    attributes:
+      label: Hyprland / hyprlerp version and hyprdecor commit
+      placeholder: "e.g., hyprlerp v0.57.2.1, hyprdecor 9e1f776, Arch Linux"
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened vs expected behavior
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Build log, crash backtrace, or screenshots
+      description: Paste build/crash logs as text (not screenshots). Attach screenshots for rendering issues.
+      render: text
+    validations:
+      required: true
