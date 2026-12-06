@@ -214,15 +214,16 @@ bool CTitleBar::onInputOnDeco(const eInputType type, const Vector2D& pos, std::a
 
     const auto& e = std::any_cast<const IPointer::SButtonEvent&>(data);
     if (e.button != BTN_LEFT)
-        return true;
+        return e.state == WL_POINTER_BUTTON_STATE_PRESSED;
 
     if (e.state != WL_POINTER_BUTTON_STATE_PRESSED) {
-        const int armed = g_state->armed;
-        g_state->armed  = -1;
+        const int  armed       = g_state->armed;
+        const bool wasDragging = !g_state->dragging.expired();
+        g_state->armed         = -1;
         g_state->dragging.reset();
         if (armed != -1 && armed == buttonAt(pos))
             act(armed);
-        return true;
+        return armed != -1 || wasDragging;
     }
 
     const auto w = m_window.lock();
