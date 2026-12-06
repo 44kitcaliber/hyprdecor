@@ -347,21 +347,23 @@ void CTitleBar::paint(Render::CRenderContext& ctx, PHLMONITOR monitor, float a, 
     };
     const auto clip = toLocal(bar);
 
-    // Oversize the rounded rect so its bottom corners stay below the clip; fill the two top-corner gaps under an above bar.
-    const auto shape   = toLocal({bar.x, bar.y, bar.w, Style::height() + 2 * round});
-    const auto addRect = [&](const CBox& c) {
+    // Oversize the rounded rect so its bottom corners stay below the clip; the compositor rounds
+    // the client surface against the combined frame so no corner-filler patches are needed below.
+    const auto shape = toLocal({bar.x, bar.y, bar.w, Style::height() + 2 * round});
+    {
         CRectPassElement::SRectData data;
         data.box           = shape;
-        data.clipBox       = c;
+        data.clipBox       = clip;
         data.color         = withAlpha(m_color->value(), alpha);
         data.round         = std::round(round * scale);
         data.roundingPower = w->presentation().roundingPower();
+        if (above() && data.color.a < 0.999F && w->shouldBlur(presentation)) {
+            data.blur                  = true;
+            data.blurA                 = alpha;
+            data.blurOwner             = w;
+            data.workspacePresentation = presentation;
+        }
         g_pHyprRenderer->addPassElement(ctx, clippedPass(ctx, data));
-    };
-    addRect(clip);
-    if (above()) {
-        addRect(toLocal({bar.x, bar.y + bar.h, round, round}));
-        addRect(toLocal({bar.x + bar.w - round, bar.y + bar.h, round, round}));
     }
 
     const auto  ink = Style::inkOn(color);

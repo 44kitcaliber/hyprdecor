@@ -10,6 +10,7 @@
 
 #include <GLES3/gl32.h>
 
+#include <algorithm>
 #include <unordered_map>
 #include <vector>
 
@@ -18,7 +19,7 @@ namespace {
     constexpr double SAMPLE_Y  = 2;
     constexpr double AGREEMENT = 0.75;
 
-    using Shown = std::vector<std::optional<std::array<double, 3>>>;
+    using Shown = std::vector<std::optional<std::array<double, 4>>>;
 
     // Reads stored pixels directly; shm textures are not swizzled on readback.
     std::optional<std::vector<uint8_t>> readRow(const SP<Render::ITexture>& tex, int x, int y, int width) {
@@ -106,8 +107,15 @@ namespace {
             if (bx < 0 || bx >= bx1 - bx0)
                 continue;
             const auto c = swizzled(&(*pixels)[sc<size_t>(bx) * 4], swizzle, opaque);
-            if (c[3] >= 0.98)
-                shown[i] = std::array<double, 3>{c[0], c[1], c[2]};
+            if (c[3] >= 0.05) {
+                const double inv = c[3] < 0.999 ? (1.0 / c[3]) : 1.0;
+                shown[i]         = std::array<double, 4>{
+                    std::clamp(c[0] * inv, 0.0, 1.0),
+                    std::clamp(c[1] * inv, 0.0, 1.0),
+                    std::clamp(c[2] * inv, 0.0, 1.0),
+                    c[3],
+                };
+            }
         }
     }
 }
@@ -128,15 +136,16 @@ std::optional<CHyprColor> AppColor::top(PHLWINDOW window) {
     const double x0 = box.x + box.w * 0.1, y = box.y + SAMPLE_Y;
     root->breadthfirst([&](SP<CWLSurfaceResource> surface, const Vector2D& offset, void*) { lay(surface, offset, x0, y, shown); }, nullptr);
 
-    // Bucket nearby colours (5 bits/channel) and average the dominant bucket.
-    std::unordered_map<uint32_t, std::pair<int, std::array<double, 3>>> groups;
+    // Bucket nearby colours (5 bits/channel + 5 bits alpha) and average the dominant bucket.
+    std::unordered_map<uint32_t, std::pair<int, std::array<double, 4>>> groups;
     for (const auto& c : shown) {
         if (!c)
             continue;
-        const auto key = (sc<uint32_t>((*c)[0] * 255) >> 3) << 10 | (sc<uint32_t>((*c)[1] * 255) >> 3) << 5 | (sc<uint32_t>((*c)[2] * 255) >> 3);
+        const auto key = (sc<uint32_t>((*c)[0] * 255) >> 3) << 15 | (sc<uint32_t>((*c)[1] * 255) >> 3) << 10 |
+                         (sc<uint32_t>((*c)[2] * 255) >> 3) << 5 | (sc<uint32_t>((*c)[3] * 255) >> 3);
         auto& [count, sum] = groups[key];
         ++count;
-        for (int ch = 0; ch < 3; ++ch)
+        for (int ch = 0; ch < 4; ++ch)
             sum[ch] += (*c)[ch];
     }
 
@@ -144,5 +153,6 @@ std::optional<CHyprColor> AppColor::top(PHLWINDOW window) {
     if (best == groups.end() || best->second.first < shown.size() * AGREEMENT)
         return std::nullopt;
     const auto& [count, sum] = best->second;
-    return CHyprColor{sc<float>(sum[0] / count), sc<float>(sum[1] / count), sc<float>(sum[2] / count), 1.F};
+    const float avgA         = sc<float>(sum[3] / count);
+    return CHyprColor{sc<float>(sum[0] / count), sc<float>(sum[1] / count), sc<float>(sum[2] / count), avgA >= 0.98F ? 1.F : avgA};
 }
