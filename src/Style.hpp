@@ -23,6 +23,11 @@ namespace Style {
         int         points, weight;
     };
 
+    enum class TitleAlign : int {
+        CENTER = 0,
+        LEFT   = 1,
+    };
+
     enum class Buttons : int {
         LIQUID  = 0,
         FLAT    = 1,
@@ -42,6 +47,11 @@ namespace Style {
     double   edge();
     Vector2D sizeCap();
     SFont    font();
+    // Title placement and rendering; margin 0 keeps the room beside the buttons, hinting -1 uses the compositor's text.
+    TitleAlign titleAlign();
+    double     titleMargin();
+    double     titleOffset();
+    int        titleHinting();
 
     void       init(HANDLE handle);
     void       reloaded();

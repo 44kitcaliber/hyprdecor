@@ -29,8 +29,9 @@ namespace {
     SP<CIntValue>             g_hover, g_fade, g_rollOut, g_rollIn, g_dwell, g_linger;
     SP<CIntValue>             g_minimize, g_exposure, g_move, g_close;
     SP<CIntValue>             g_height, g_button, g_gap, g_inset, g_edge, g_fontPoints, g_fontWeight, g_buttons;
+    SP<CIntValue>             g_titleAlign, g_titleMargin, g_titleHinting;
     SP<CBoolValue>            g_buttonsRight, g_bars, g_always, g_glyphEach;
-    SP<CFloatValue>           g_widthCap, g_heightCap, g_glyphScale;
+    SP<CFloatValue>           g_widthCap, g_heightCap, g_glyphScale, g_titleOffset;
     SP<CStringValue>          g_fontFamily;
     SP<Style::Config>         g_hoverConfig, g_fadeConfig, g_rollOutConfig, g_rollInConfig, g_minimizeConfig;
 
@@ -115,6 +116,14 @@ void Style::init(HANDLE handle) {
     g_fontPoints   = addSize("plugin:hyprdecor:font_size", "Title font size in points", 10);
     g_fontWeight   = addSize("plugin:hyprdecor:font_weight", "Title font weight", 600);
     g_fontFamily   = add(makeShared<CStringValue>("plugin:hyprdecor:font_family", "Title fontconfig family", "sans-serif"));
+    g_titleAlign   = add(makeShared<CIntValue>("plugin:hyprdecor:title_align", "Title position: 0 centred, 1 left", 0,
+          ::Config::Values::SIntValueOptions{.min = 0, .max = 1, .refresh = REDRAW}));
+    g_titleMargin  = add(makeShared<CIntValue>("plugin:hyprdecor:title_margin", "Room kept on each side of the title; 0 keeps it clear of the buttons", 0,
+          ::Config::Values::SIntValueOptions{.min = 0, .refresh = REDRAW}));
+    g_titleOffset  = add(makeShared<CFloatValue>("plugin:hyprdecor:title_offset", "Moves the title down (or up, below 0) in logical pixels", 0.F,
+          ::Config::Values::SFloatValueOptions{.min = -8.F, .max = 8.F, .refresh = REDRAW}));
+    g_titleHinting = add(makeShared<CIntValue>("plugin:hyprdecor:title_hinting", "Title hinting: -1 compositor text, 0 none (grayscale, unhinted metrics), 1 slight, 2 medium, 3 full", -1,
+          ::Config::Values::SIntValueOptions{.min = -1, .max = 3, .refresh = REDRAW}));
     g_widthCap     = addCap("plugin:hyprdecor:width_cap", "Initial floating width as a share of the work area", 0.7F);
     g_heightCap    = addCap("plugin:hyprdecor:height_cap", "Initial floating height as a share of the work area", 0.8F);
     g_minimize     = addMs("plugin:hyprdecor:minimize_duration", "Genie minimize/restore duration in ms", 373);
@@ -217,4 +226,8 @@ double       Style::inset() { return g_inset->value(); }
 bool         Style::buttonsRight() { return g_buttonsRight->value(); }
 double       Style::edge() { return g_edge->value(); }
 Vector2D     Style::sizeCap() { return {g_widthCap->value(), g_heightCap->value()}; }
+Style::TitleAlign Style::titleAlign() { return g_titleAlign->value() == 1 ? TitleAlign::LEFT : TitleAlign::CENTER; }
+double            Style::titleMargin() { return g_titleMargin->value(); }
+double            Style::titleOffset() { return g_titleOffset->value(); }
+int               Style::titleHinting() { return sc<int>(g_titleHinting->value()); }
 Style::SFont Style::font() { return {g_fontFamily->value(), sc<int>(g_fontPoints->value()), sc<int>(g_fontWeight->value())}; }

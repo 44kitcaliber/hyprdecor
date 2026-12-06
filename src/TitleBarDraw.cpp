@@ -16,6 +16,7 @@
 #include <hyprland/src/debug/log/Logger.hpp>
 
 #include <cairo/cairo.h>
+#include <pango/pangocairo.h>
 #include <functional>
 #include <hyprgraphics/image/Image.hpp>
 
@@ -124,6 +125,48 @@ namespace {
             LOG(Log::ERR, "[hyprdecor] Could not paint a title-bar button: {}", cairo_status_to_string(status));
         cairo_destroy(cr);
         cairo_surface_destroy(surface);
+        return texture;
+    }
+
+    // The compositor's renderText takes the session's font options; this one pins hinting and antialiasing.
+    SP<Render::ITexture> titleText(const std::string& text, const CHyprColor& color, int px, const Style::SFont& font, int room, int hinting) {
+        auto* context = pango_font_map_create_context(pango_cairo_font_map_get_default());
+        auto* options = cairo_font_options_create();
+        static constexpr std::array HINTS = {CAIRO_HINT_STYLE_NONE, CAIRO_HINT_STYLE_SLIGHT, CAIRO_HINT_STYLE_MEDIUM, CAIRO_HINT_STYLE_FULL};
+        cairo_font_options_set_antialias(options, CAIRO_ANTIALIAS_GRAY);
+        cairo_font_options_set_hint_style(options, HINTS[std::clamp(hinting, 0, 3)]);
+        cairo_font_options_set_hint_metrics(options, hinting == 0 ? CAIRO_HINT_METRICS_OFF : CAIRO_HINT_METRICS_ON);
+        pango_cairo_context_set_font_options(context, options);
+        cairo_font_options_destroy(options);
+        // Unhinted text keeps fractional advances, as macOS lays it out.
+        pango_context_set_round_glyph_positions(context, hinting != 0);
+        auto* layout = pango_layout_new(context);
+        g_object_unref(context);
+        auto* desc = pango_font_description_new();
+        pango_font_description_set_family(desc, font.family.c_str());
+        pango_font_description_set_absolute_size(desc, px * PANGO_SCALE);
+        pango_font_description_set_weight(desc, sc<PangoWeight>(font.weight));
+        pango_layout_set_font_description(layout, desc);
+        pango_font_description_free(desc);
+        pango_layout_set_text(layout, text.c_str(), -1);
+        pango_layout_set_width(layout, room * PANGO_SCALE);
+        pango_layout_set_ellipsize(layout, PANGO_ELLIPSIZE_END);
+        PangoRectangle ink = {}, logical = {};
+        pango_layout_get_pixel_extents(layout, &ink, &logical);
+        const int w = std::max(logical.width, ink.x + ink.width), h = std::max(logical.height, ink.y + ink.height);
+        SP<Render::ITexture> texture;
+        if (w > 0 && h > 0) {
+            auto* surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, w, h);
+            auto* cr      = cairo_create(surface);
+            cairo_set_source_rgba(cr, color.r, color.g, color.b, color.a);
+            pango_cairo_show_layout(cr, layout);
+            cairo_surface_flush(surface);
+            if (cairo_status(cr) == CAIRO_STATUS_SUCCESS)
+                texture = g_pHyprRenderer->createTexture(surface);
+            cairo_destroy(cr);
+            cairo_surface_destroy(surface);
+        }
+        g_object_unref(layout);
         return texture;
     }
 
@@ -334,21 +377,28 @@ void CTitleBar::paint(Render::CRenderContext& ctx, PHLMONITOR monitor, float a, 
             drawGlyph(ctx, i, box, clip, mix(ink.buttons[i], CHyprColor{0, 0, 0, 1}, 0.72F), alpha * m_glyph[i]->value());
     }
 
-    const int room = std::floor((bar.w - 2 * (Style::inset() + Style::BUTTONS * (Style::button() + Style::gap()))) * scale);
+    const double margin = Style::titleMargin() > 0 ? Style::titleMargin() : Style::inset() + Style::BUTTONS * (Style::button() + Style::gap());
+    const int    room   = std::floor((bar.w - 2 * margin) * scale);
     if (w->metadata().title().empty() || room <= 0)
         return;
-    const auto font = Style::font();
-    const auto k    = std::format("{}\n{}\n{}\n{}\n{}\n{}\n{}", w->metadata().title(), scale, room, key(ink.text), font.family, font.points, font.weight);
+    const auto font    = Style::font();
+    const int  hinting = Style::titleHinting();
+    const auto k = std::format("{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}", w->metadata().title(), scale, room, key(ink.text), font.family, font.points, font.weight, hinting);
     if (!m_title || k != m_titleKey) {
-        m_title    = g_pHyprRenderer->renderText(w->metadata().title(), ink.text, std::round(font.points * scale), false, font.family, room, font.weight);
-        m_titleKey = k;
+        const int px = std::round(font.points * scale);
+        m_title      = hinting < 0 ? g_pHyprRenderer->renderText(w->metadata().title(), ink.text, px, false, font.family, room, font.weight) :
+                                     titleText(w->metadata().title(), ink.text, px, font, room, hinting);
+        m_titleKey   = k;
     }
     if (!m_title)
         return;
-    const auto                   local = toLocal({bar.x, bar.y, bar.w, Style::height()});
+    const auto local = toLocal({bar.x, bar.y + Style::titleOffset(), bar.w, Style::height()});
+    auto       pos   = local.middle() - m_title->m_size / 2;
+    if (Style::titleAlign() == Style::TitleAlign::LEFT)
+        pos.x = local.x + std::round(margin * scale);
     CTexPassElement::SRenderData title;
     title.tex     = m_title;
-    title.box     = CBox{local.middle() - m_title->m_size / 2, m_title->m_size}.round();
+    title.box     = CBox{pos, m_title->m_size}.round();
     title.clipBox = clip;
     title.a       = alpha * (0.5F + 0.5F * m_focus->value());
     g_pHyprRenderer->addPassElement(ctx, clippedPass(ctx, title));
