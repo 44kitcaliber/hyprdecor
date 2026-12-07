@@ -49,6 +49,25 @@ namespace {
         return row;
     }
 
+    std::optional<std::array<GLint, 4>> readSwizzle(GLuint texID) {
+        GLint previousTex = 0;
+        glGetIntegerv(GL_TEXTURE_BINDING_2D, &previousTex);
+        for (int i = 0; i < 8 && glGetError() != GL_NO_ERROR; ++i) {}
+
+        glBindTexture(GL_TEXTURE_2D, texID);
+        std::array<GLint, 4> sw = {GL_RED, GL_GREEN, GL_BLUE, GL_ALPHA};
+        glGetTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_R, &sw[0]);
+        glGetTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_G, &sw[1]);
+        glGetTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_B, &sw[2]);
+        glGetTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_A, &sw[3]);
+        const bool ok = glGetError() == GL_NO_ERROR;
+
+        glBindTexture(GL_TEXTURE_2D, previousTex);
+        if (!ok || sw == std::array<GLint, 4>{GL_RED, GL_GREEN, GL_BLUE, GL_ALPHA})
+            return std::nullopt;
+        return sw;
+    }
+
     std::array<double, 4> swizzled(const uint8_t* px, const std::optional<std::array<GLint, 4>>& swizzle, bool opaque) {
         const std::array<double, 4> stored = {px[0] / 255.0, px[1] / 255.0, px[2] / 255.0, px[3] / 255.0};
         auto                        out    = stored;
@@ -100,7 +119,7 @@ namespace {
             return;
 
         const auto format  = tex->isDMA() ? nullptr : Hyprgraphics::Egl::getPixelFormatFromDRM(tex->m_drmFormat);
-        const auto swizzle = format ? format->swizzle : std::nullopt;
+        const auto swizzle = (format && format->swizzle) ? format->swizzle : (tex->isDMA() ? std::nullopt : readSwizzle(tex->m_texID));
         const bool opaque  = tex->m_type == Render::TEXTURE_RGBX || tex->m_opaque;
         for (int i = first; i < last; ++i) {
             const int bx = sc<int>(std::floor(pixel(i + shift).x)) - bx0;
